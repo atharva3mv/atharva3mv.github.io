@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeskBot Remote</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a playful gadget remote, clean and confident
+   IDEA: the handheld remote that comes in the box with a desk pet
+   PICTURE: the bot's own face, live, mirroring its mood
+   COLOUR/TYPE: graphite body, the bot's cyan eye glow, one pink accent; Space Grotesk
+   LAYOUT: face + connect up top, control cards below, one column on phones */
+:root{color-scheme:dark;--bg:#0d1114;--card:#161c21;--line:#26313a;--ink:#e9f3f5;--mute:#8fa1aa;--eye:#00e5ff;--pink:#ff4682;--ok:#3cdc6e;--warn:#ffc040}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Space Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:auto;padding:clamp(16px,3vw,32px)}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 4px;letter-spacing:-.02em}
+h2{font-size:17px;margin:0 0 12px}
+p{margin:0}small,.mute{color:var(--mute)}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:center;margin-bottom:20px}
+.face{background:#000;border-radius:22px;border:6px solid #1e262c;box-shadow:0 0 60px -10px color-mix(in srgb,var(--eye) 45%,transparent);aspect-ratio:160/128;overflow:hidden;position:relative}
+.face svg{width:100%;height:100%;display:block}
+.face .bat{position:absolute;top:8px;right:12px;font:600 13px/1 "Space Grotesk";color:var(--mute)}
+.face .touch{position:absolute;inset:0;border-radius:16px;box-shadow:inset 0 0 0 0 var(--pink);transition:box-shadow .4s}
+.face .touch.on{box-shadow:inset 0 0 0 6px var(--pink);transition:none}
+#eyes{transform-box:fill-box;transform-origin:center}
+#eyes.blink{animation:blink .17s}
+@keyframes blink{50%{transform:scaleY(.08)}}
+@media (prefers-reduced-motion:reduce){#eyes.blink{animation:none}}
+.status{display:flex;align-items:center;gap:10px;margin:14px 0}
+.dot{width:12px;height:12px;border-radius:50%;background:#55606a;flex:none}
+body.on .dot{background:var(--ok);box-shadow:0 0 12px var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btns{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+button{min-height:44px;border-radius:12px;border:1px solid #33424c;background:#1d262d;color:var(--ink);font:600 15px "Space Grotesk",sans-serif;padding:8px 12px;cursor:pointer}
+button:hover{border-color:var(--eye)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--warn);outline-offset:2px}
+button.on{background:color-mix(in srgb,var(--eye) 22%,#1d262d);border-color:var(--eye);color:var(--eye)}
+button.big{background:var(--eye);color:#00262c;border:0;font-size:17px;padding:10px 22px}
+button.ghost{background:none}
+button.danger:hover{border-color:var(--pink);color:var(--pink)}
+body:not(.on) .needs{opacity:.45;pointer-events:none}
+input{font:16px "Space Grotesk",sans-serif;min-height:44px;border-radius:10px;border:1px solid #33424c;background:#0f1418;color:var(--ink);padding:8px 10px;width:100%}
+input[type=range]{padding:0;accent-color:var(--eye)}
+input[type=color]{width:56px;padding:4px;flex:none}
+input[type=number]{width:84px;flex:none}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute);flex:1}
+.pad{width:min(200px,100%);aspect-ratio:1;margin:4px auto 10px;border-radius:50%;background:radial-gradient(circle,#1d272e 0 30%,#141a1f 31%);border:1px solid var(--line);position:relative;touch-action:none}
+.knob{width:56px;height:56px;border-radius:50%;background:var(--eye);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 0 18px var(--eye)}
+.timer{font:700 clamp(40px,8vw,56px)/1 "Space Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:4px 0 2px}
+#log{height:180px;overflow:auto;background:#0a0e11;border-radius:10px;padding:8px 10px;font:13px/1.5 ui-monospace,Consolas,monospace;margin-bottom:8px}
+#log .out{color:var(--eye)}#log .in{color:var(--ink)}#log .err{color:var(--pink)}
+.help{background:#2a1d10;border:1px solid #6b4a1c;color:#ffd9a3;border-radius:12px;padding:12px 14px;margin-bottom:16px;display:none}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d262d;border:1px solid var(--eye);border-radius:12px;padding:10px 16px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw}
+.toast.show{opacity:1}
+@media(max-width:700px){.top{grid-template-columns:1fr}}
+</style></head><body>
+<main>
+<div class="help" id="help"></div>
+<section class="top">
+  <div class="face" aria-label="Live preview of the bot's face"><svg id="svg" viewBox="0 0 160 128" role="img"></svg><span class="bat" id="bat"></span><span class="touch" id="touch"></span></div>
+  <div>
+    <h1>DeskBot Remote</h1>
+    <p class="mute">Control your desk buddy over Bluetooth.</p>
+    <div class="status"><span class="dot"></span><span id="conn">Not connected</span></div>
+    <div class="row"><button class="big" id="connect">Connect</button><button class="ghost needs" id="refresh">Refresh status</button></div>
+  </div>
+</section>
+
+<div class="grid">
+<section class="card needs"><h2>Mood</h2><div class="btns" id="moods"></div>
+  <div class="row" style="margin-top:10px"><label>Hold for (seconds, 0 = keep)<input type="number" id="moodSecs" value="10" min="0" max="600"></label><button id="moodAuto">Auto mood</button></div></section>
+
+<section class="card needs"><h2>Screen</h2><div class="btns" id="modes"></div>
+  <div class="row" style="margin-top:10px"><button id="demo">Demo mode</button></div></section>
+
+<section class="card needs"><h2>Move the eyes</h2><div class="pad" id="pad"><div class="knob" id="knob"></div></div><p class="mute" style="text-align:center">Drag the dot. Let go to look straight ahead.</p></section>
+
+<section class="card needs"><h2>Focus timer</h2><div class="timer" id="pomoTime">25:00</div><p id="pomoState" class="mute">Ready</p>
+  <div class="row" style="margin:10px 0"><label>Work (min)<input type="number" id="work" value="25" min="1" max="120"></label><label>Break (min)<input type="number" id="brk" value="5" min="1" max="60"></label></div>
+  <div class="row"><button id="pStart">Start</button><button id="pPause">Pause / resume</button><button id="pStop" class="danger">Reset</button></div></section>
+
+<section class="card needs"><h2>Send a notification</h2>
+  <div class="row" style="margin-bottom:8px"><label>App<input id="nApp" value="WhatsApp" maxlength="12"></label></div>
+  <label>Message<input id="nMsg" maxlength="90" placeholder="Rahul: are you coming?"></label>
+  <div class="row" style="margin-top:10px"><button id="nSend">Show on bot</button></div></section>
+
+<section class="card needs"><h2>Weather</h2>
+  <div class="row"><label>City<input id="city" placeholder="Pune"></label></div>
+  <div class="row" style="margin-top:10px"><button id="wSend">Send weather</button><span class="mute" id="wInfo"></span></div>
+  <p class="mute" style="margin-top:8px;font-size:14px">Live from Open-Meteo. Refreshes every 30 minutes while connected.</p></section>
+
+<section class="card needs"><h2>Settings</h2>
+  <label>Brightness<input type="range" id="bright" min="5" max="100" value="80"></label>
+  <div class="row" style="margin:12px 0"><input type="color" id="color" value="#00e5ff"><span class="mute">Eye colour</span><button id="h12">12-hour clock</button></div>
+  <div class="row"><label>Bot name (applies after restart)<input id="name" maxlength="12" placeholder="DeskBot"></label><button id="nameSave">Rename</button></div>
+  <div class="row" style="margin-top:12px"><button id="sync">Sync time</button><button id="sleep">Sleep</button><button id="reboot" class="danger">Restart bot</button></div></section>
+
+<section class="card"><h2>Console</h2><div id="log" aria-live="polite"></div>
+  <div class="row"><label style="flex:1">Command<input id="raw" placeholder="e.g. MOOD dizzy 5"></label><button id="rawSend" class="needs">Send</button></div></section>
+</div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const NUS='6e400001-b5a3-f393-e0a9-e50e24dcca9e',RXU='6e400002-b5a3-f393-e0a9-e50e24dcca9e',TXU='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const MOODS=['normal','happy','sleepy','angry','surprised','sad','love','dizzy'];
+const MODES=[['eyes','Eyes'],['clock','Clock'],['weather','Weather'],['pomo','Timer'],['stats','PC stats']];
+const $=id=>document.getElementById(id);
+const st={mood:'normal',mode:'eyes',bat:null,demo:false,h12:true,asleep:false,pomo:{s:'idle',left:1500,at:Date.now()}};
+let dev=null,rx=null,queue=Promise.resolve(),statusUntil=0,wxTimer=null;
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600)}
+function log(t,cls){const d=document.createElement('div');d.className=cls;d.textContent=(cls==='out'?'> ':cls==='in'?'< ':'! ')+t;const L=$('log');L.append(d);while(L.children.length>200)L.firstChild.remove();L.scrollTop=L.scrollHeight}
+
+function send(cmd){
+  if(!rx){toast('Connect to DeskBot first');return Promise.resolve()}
+  cmd=cmd.replace(/[\r\n]+/g,' ').trim();if(!cmd)return Promise.resolve();
+  const data=new TextEncoder().encode(cmd);log(cmd,'out');
+  queue=queue.then(()=>rx.writeValueWithResponse?rx.writeValueWithResponse(data):rx.writeValue(data)).catch(e=>log('Send failed: '+e.message,'err'));
+  return queue;
+}
+const sendTime=()=>send(`TIME ${Math.floor(Date.now()/1000)} ${-new Date().getTimezoneOffset()}`);
+function askStatus(){statusUntil=Date.now()+2500;return send('STATUS')}
+
+async function connect(){
+  if(dev&&dev.gatt.connected){dev.gatt.disconnect();return}
+  if(!navigator.bluetooth){showHelp();return}
+  try{
+    $('conn').textContent='Choose DeskBot in the list...';
+    dev=await navigator.bluetooth.requestDevice({filters:[{services:[NUS]},{namePrefix:'DeskBot'}],optionalServices:[NUS]});
+    dev.addEventListener('gattserverdisconnected',onDisconnect);
+    $('conn').textContent='Connecting to '+(dev.name||'DeskBot')+'...';
+    const server=await dev.gatt.connect();
+    const svc=await server.getPrimaryService(NUS);
+    rx=await svc.getCharacteristic(RXU);
+    const tx=await svc.getCharacteristic(TXU);
+    tx.addEventListener('characteristicvaluechanged',e=>onEvent(new TextDecoder().decode(e.target.value)));
+    await tx.startNotifications();
+    document.body.classList.add('on');$('connect').textContent='Disconnect';
+    $('conn').textContent='Connected to '+(dev.name||'DeskBot');toast('Connected!');
+    await sendTime();await askStatus();
+    if(store.get('city'))sendWeather(true);
+    clearInterval(wxTimer);wxTimer=setInterval(()=>{if(store.get('city'))sendWeather(true)},30*60*1000);
+  }catch(e){
+    rx=null;$('conn').textContent='Not connected';
+    if(e.name!=='NotFoundError')log(e.message,'err');
+  }
+}
+function onDisconnect(){rx=null;clearInterval(wxTimer);document.body.classList.remove('on');$('connect').textContent='Connect';$('conn').textContent='Disconnected';toast('DeskBot disconnected')}
+
+function onEvent(line){
+  line=line.trim();if(!line)return;log(line,'in');
+  const [k,...a]=line.split(' ');
+  switch(k){
+    case 'HELLO':$('conn').textContent=`Connected to ${a[0]} (firmware ${a[1]||'?'})`;break;
+    case 'BAT':st.bat=a[0]==='NA'?null:a[0]==='USB'?'USB':+a[0];break;
+    case 'MODE':st.mode=a[0];break;
+    case 'MOOD':st.mood=a[0];break;
+    case 'DEMO':st.demo=a[0]==='on';break;
+    case 'BRIGHT':$('bright').value=a[0];break;
+    case 'COLOR':if(/^[0-9A-F]{6}$/i.test(a[0])){$('color').value='#'+a[0].toLowerCase();setEye(a[0])}break;
+    case 'TIME':if(a[0]==='unset')sendTime();break;
+    case 'ASLEEP':st.asleep=true;break;
+    case 'AWAKE':st.asleep=false;break;
+    case 'SLEEP':toast('DeskBot went to sleep. Tap it to wake it.');break;
+    case 'TOUCH':{const t=$('touch');t.classList.add('on');setTimeout(()=>t.classList.remove('on'),150);if(a[0]==='tap')bounce();break}
+    case 'POMO':{
+      const s=a[0],n=+a[1];
+      if(s==='work'||s==='break'){st.pomo={s,left:Date.now()<statusUntil?n:n*60,at:Date.now()}}
+      else if(s==='paused'){st.pomo={s,left:pomoLeft(),at:Date.now()};if(Date.now()<statusUntil&&!isNaN(n))st.pomo.left=n}
+      else if(s==='done'){st.pomo={s:'idle',left:(+$('work').value||25)*60,at:Date.now()};toast(`Focus round ${n} done!`)}
+      else if(s==='idle'){st.pomo={s:'idle',left:Date.now()<statusUntil&&!isNaN(n)?n:(+$('work').value||25)*60,at:Date.now()}}
+      break}
+    case 'ERR':toast('Bot says: '+a.join(' '));break;
+  }
+  render();
+}
+
+function pomoLeft(){const p=st.pomo;return(p.s==='work'||p.s==='break')?Math.max(0,Math.round(p.left-(Date.now()-p.at)/1000)):p.left}
+function render(){
+  document.querySelectorAll('#moods button').forEach(b=>b.classList.toggle('on',b.dataset.v===st.mood));
+  document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.v===st.mode));
+  $('demo').classList.toggle('on',st.demo);$('h12').classList.toggle('on',st.h12);
+  $('bat').textContent=st.bat==null?'':st.bat==='USB'?'USB':st.bat+'%';
+  drawFace();
+}
+function tick(){const l=pomoLeft();$('pomoTime').textContent=String(Math.floor(l/60)).padStart(2,'0')+':'+String(l%60).padStart(2,'0');
+  $('pomoState').textContent={idle:'Ready',work:'Focus',break:'Break',paused:'Paused'}[st.pomo.s]||'Ready'}
+setInterval(tick,500);
+
+/* ---------- face preview: same shapes as the firmware ---------- */
+let eye='#00e5ff',bounceAt=0;
+function setEye(hex){eye='#'+hex.toLowerCase();document.documentElement.style.setProperty('--eye',eye)}
+const SH={normal:[36,46,11,0,0,0,0],happy:[40,42,14,0,0,0,.5],sleepy:[38,44,10,.55,0,0,0],angry:[38,40,8,.05,.55,0,0],surprised:[44,54,20,0,0,0,0],sad:[34,40,10,.05,0,.5,0],sleeping:[40,4,2,0,0,0,0]};
+function eyeSvg(cx,cy,left,m){
+  if(m==='love'){const r=11;return `<g fill="#ff4682"><circle cx="${cx-r}" cy="${cy-4-r/2}" r="${r}"/><circle cx="${cx+r}" cy="${cy-4-r/2}" r="${r}"/><path d="M${cx-2*r} ${cy-4-r/2+1}H${cx+2*r}L${cx} ${cy-4+2*r-r/3}Z"/></g>`}
+  if(m==='dizzy'){let d='';for(let t=0;t<6*Math.PI;t+=.3){const r=20*t/(6*Math.PI),a=t*(left?1:-1);d+=(d?'L':'M')+(cx+Math.cos(a)*r).toFixed(1)+' '+(cy+Math.sin(a)*r).toFixed(1)}return `<path d="${d}" fill="none" stroke="${eye}" stroke-width="3" stroke-linecap="round"/>`}
+  const [w,h,r,lid,ang,sad,hap]=SH[m]||SH.normal,x0=cx-w/2,y0=cy-h/2,xi=left?x0+w:x0,xo=left?x0:x0+w;
+  let s=`<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${Math.min(r,h/2)}" fill="${eye}"/>`;
+  if(lid)s+=`<rect x="${x0-1}" y="${y0-1}" width="${w+2}" height="${h*lid+1}" fill="#000"/>`;
+  if(ang)s+=`<path d="M${xo} ${y0-1}L${xi} ${y0-1}L${xi} ${y0+h*ang}Z" fill="#000"/>`;
+  if(sad)s+=`<path d="M${xi} ${y0-1}L${xo} ${y0-1}L${xo} ${y0+h*sad}Z" fill="#000"/>`;
+  if(hap){const R=w*.9;s+=`<circle cx="${cx}" cy="${y0+h*(1-hap)+R}" r="${R}" fill="#000"/>`}
+  return s;
+}
+function drawFace(){
+  const m=st.asleep&&st.mood==='normal'?'sleeping':st.mood,b=Date.now()-bounceAt<900?-4:0;
+  let s=`<rect width="160" height="128" fill="#000"/><g id="eyes">${eyeSvg(46,62+b,true,m)}${eyeSvg(114,62+b,false,m)}</g>`;
+  if(m==='love')s+=`<g fill="#ff6996"><rect x="35" y="90" width="22" height="7" rx="3"/><rect x="103" y="90" width="22" height="7" rx="3"/></g>`;
+  if(m==='sleeping')s+=`<text x="122" y="40" fill="${eye}" font-size="14" font-family="sans-serif">z</text>`;
+  $('svg').innerHTML=s;
+}
+function bounce(){bounceAt=Date.now();drawFace();setTimeout(drawFace,900)}
+setInterval(()=>{const g=$('eyes');if(!g)return;g.classList.remove('blink');void g.getBBox();g.classList.add('blink')},3600);
+
+/* ---------- controls ---------- */
+$('moods').innerHTML=MOODS.map(m=>`<button data-v="${m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('');
+$('modes').innerHTML=MODES.map(([v,l])=>`<button data-v="${v}">${l}</button>`).join('');
+$('moods').onclick=e=>{const v=e.target.dataset.v;if(v){send(`MOOD ${v} ${Math.max(0,+$('moodSecs').value||0)}`);st.mood=v;render()}};
+$('moodAuto').onclick=()=>{send('MOOD auto');st.mood='normal';render()};
+$('modes').onclick=e=>{const v=e.target.dataset.v;if(v)send('MODE '+v)};
+$('demo').onclick=()=>send('DEMO '+(st.demo?'off':'on'));
+$('connect').onclick=connect;
+$('refresh').onclick=askStatus;
+$('pStart').onclick=()=>send(`POMO start ${Math.max(1,+$('work').value||25)} ${Math.max(1,+$('brk').value||5)}`);
+$('pPause').onclick=()=>send(st.pomo.s==='paused'?'POMO resume':'POMO pause');
+$('pStop').onclick=()=>send('POMO stop');
+$('nSend').onclick=()=>{const m=$('nMsg').value.trim();if(!m){toast('Type a message first');return}send(`NOTIFY ${($('nApp').value||'Message').replace(/\|/g,'/')}|${m}`);$('nMsg').value=''};
+$('nMsg').onkeydown=e=>{if(e.key==='Enter')$('nSend').click()};
+$('bright').onchange=e=>send('BRIGHT '+e.target.value);
+$('color').onchange=e=>{const h=e.target.value.slice(1).toUpperCase();setEye(h);send('COLOR '+h);drawFace()};
+$('h12').onclick=()=>{st.h12=!st.h12;send('H12 '+(st.h12?'on':'off'));render()};
+$('nameSave').onclick=()=>{const n=$('name').value.trim();if(n)send('NAME '+n).then(()=>toast('Saved. Restart the bot to use the new name.'))};
+$('sync').onclick=()=>sendTime().then(()=>toast('Time synced'));
+$('sleep').onclick=()=>send('SLEEP');
+$('reboot').onclick=()=>send('REBOOT');
+$('rawSend').onclick=()=>{send($('raw').value);$('raw').value=''};
+$('raw').onkeydown=e=>{if(e.key==='Enter')$('rawSend').click()};
+
+/* joystick -> LOOK x y */
+{const pad=$('pad'),knob=$('knob');let drag=false,last=0;
+ const move=e=>{const r=pad.getBoundingClientRect(),R=r.width/2;let dx=e.clientX-r.left-R,dy=e.clientY-r.top-R;const d=Math.hypot(dx,dy),max=R-28;if(d>max){dx*=max/d;dy*=max/d}
+   knob.style.left=(R+dx)+'px';knob.style.top=(R+dy)+'px';
+   const now=Date.now();if(now-last>120){last=now;send(`LOOK ${Math.round(dx/max*100)} ${Math.round(-dy/max*100)}`)}};
+ pad.onpointerdown=e=>{drag=true;pad.setPointerCapture(e.pointerId);move(e)};
+ pad.onpointermove=e=>{if(drag)move(e)};
+ pad.onpointerup=pad.onpointercancel=()=>{if(!drag)return;drag=false;knob.style.left='50%';knob.style.top='50%';setTimeout(()=>send('LOOK center'),130)};}
+
+/* weather from Open-Meteo */
+function wCode(c){if(c<=1)return'sun';if(c===2)return'partly';if(c===3)return'cloud';if(c===45||c===48)return'fog';if(c>=95)return'storm';if((c>=71&&c<=77)||c===85||c===86)return'snow';return'rain'}
+async function sendWeather(quiet){
+  const city=$('city').value.trim()||store.get('city');if(!city){toast('Type a city first');return}
+  try{$('wInfo').textContent='Checking...';
+    const g=await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name='+encodeURIComponent(city))).json();
+    if(!g.results||!g.results.length)throw Error('City not found');
+    const p=g.results[0];
+    const w=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,weather_code`)).json();
+    const t=Math.round(w.current.temperature_2m),c=wCode(w.current.weather_code);
+    store.set('city',p.name);$('city').value=p.name;$('wInfo').textContent=`${p.name}: ${t}°C, ${c}`;
+    await send(`WEATHER ${t} ${c} ${p.name.slice(0,20)}`);if(!quiet)toast('Weather sent');
+  }catch(e){$('wInfo').textContent='';if(!quiet)toast(e.message==='City not found'?'City not found':'Could not get weather (check internet)')}
+}
+$('wSend').onclick=()=>sendWeather(false);
+$('city').value=store.get('city')||'';
+
+function showHelp(){const h=$('help');h.style.display='block';
+  h.textContent=!window.isSecureContext?'Bluetooth only works when this page is opened from https:// or from localhost. On your laptop, double-click start_app.bat. On a phone, open the hosted https link.':'This browser has no Bluetooth support. Use Chrome on Android, or Chrome / Edge on Windows. On iPhone, use the free Bluefy browser.'}
+if(!navigator.bluetooth||!window.isSecureContext)showHelp();
+render();tick();
+}
+</script></body></html>
